@@ -1,0 +1,13 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+unique_seed     = "shared-it-services"
+
+mandatory_tags = {
+  businessunit = "central-it"
+  costcentre   = "cc-0000"
+  environment  = "shared"
+}
+
+additional_tags = {
+  owner = "platform-team"
+}

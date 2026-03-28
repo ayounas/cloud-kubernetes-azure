@@ -1,0 +1,18 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+
+mandatory_tags = {
+  businessunit = "central-it"
+  costcentre   = "cc-0000"
+  environment  = "shared"
+}
+
+public_zone_names = [
+  "apps.example.com",
+]
+
+private_zones = {
+  "internal.example.local" = {
+    virtual_network_links = {}
+  }
+}

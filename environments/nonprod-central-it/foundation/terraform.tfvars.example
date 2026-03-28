@@ -1,0 +1,41 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+unique_seed     = "nonprod-central-it"
+
+mandatory_tags = {
+  businessunit = "central-it"
+  costcentre   = "cc-0000"
+  environment  = "nonprod"
+}
+
+additional_tags = {
+  service = "aks-platform"
+}
+
+ssh_public_key = "ssh-rsa REPLACE_WITH_REAL_PUBLIC_KEY"
+
+aks_admin_group_object_ids = [
+  "00000000-0000-0000-0000-000000000000",
+]
+
+api_server_authorized_ip_ranges = [
+  "203.0.113.10/32",
+  "203.0.113.11/32",
+]
+
+existing_aks_subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network-nonprod/providers/Microsoft.Network/virtualNetworks/vnet-platform-nonprod/subnets/snet-aks-nonprod"
+aks_route_table_id     = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network-nonprod/providers/Microsoft.Network/routeTables/rt-aks-nonprod"
+
+shared_acr_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shared-acr/providers/Microsoft.ContainerRegistry/registries/exampleacr"
+
+existing_public_dns_zone_ids = [
+  "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-dns/providers/Microsoft.Network/dnsZones/apps.example.com",
+]
+
+existing_private_dns_zone_ids = [
+  "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-dns/providers/Microsoft.Network/privateDnsZones/internal.example.local",
+]
+
+key_vault_allowed_ip_cidrs = [
+  "198.51.100.10/32",
+]

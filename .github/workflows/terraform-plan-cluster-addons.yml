@@ -1,0 +1,135 @@
+name: Terraform Plan Cluster Addons
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - environments/**/cluster-addons/**
+      - modules/**
+      - .github/workflows/terraform-plan-cluster-addons.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment_name: nonprod-central-it
+            root: environments/nonprod-central-it/cluster-addons
+            tfstate_key: environments/nonprod-central-it/cluster-addons/terraform.tfstate
+          - environment_name: prod-central-it
+            root: environments/prod-central-it/cluster-addons
+            tfstate_key: environments/prod-central-it/cluster-addons/terraform.tfstate
+
+    environment: ${{ matrix.environment_name }}
+
+    env:
+      TF_IN_AUTOMATION: true
+      ARM_USE_OIDC: true
+      ARM_USE_AZUREAD: true
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install kubelogin
+        run: sudo az aks install-cli --kubelogin-version latest
+
+      - name: Write CI tfvars
+        shell: bash
+        run: |
+          case "${{ matrix.environment_name }}" in
+            nonprod-central-it)
+              printf '%s\n' '${{ vars.NONPROD_CLUSTER_ADDONS_TFVARS_JSON }}' > "${{ matrix.root }}/ci.auto.tfvars.json"
+              ;;
+            prod-central-it)
+              printf '%s\n' '${{ vars.PROD_CLUSTER_ADDONS_TFVARS_JSON }}' > "${{ matrix.root }}/ci.auto.tfvars.json"
+              ;;
+          esac
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: Check cluster readiness
+        id: cluster_check
+        shell: bash
+        run: |
+          if az aks show --resource-group "${{ vars.AKS_RESOURCE_GROUP }}" --name "${{ vars.AKS_NAME }}" --query provisioningState -o tsv >/tmp/aks_state 2>/dev/null; then
+            state=$(cat /tmp/aks_state)
+            if [[ "$state" == "Succeeded" ]]; then
+              echo "cluster_ready=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "cluster_ready=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "cluster_ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Terraform init
+        if: steps.cluster_check.outputs.cluster_ready == 'true'
+        run: |
+          terraform -chdir="${{ matrix.root }}" init \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}" \
+            -backend-config="key=${{ matrix.tfstate_key }}" \
+            -backend-config="use_azuread_auth=true"
+
+      - name: Terraform validate
+        if: steps.cluster_check.outputs.cluster_ready == 'true'
+        run: terraform -chdir="${{ matrix.root }}" validate
+
+      - name: Terraform plan
+        if: steps.cluster_check.outputs.cluster_ready == 'true'
+        run: terraform -chdir="${{ matrix.root }}" plan -input=false -out=tfplan -no-color
+
+      - name: Render plan
+        if: steps.cluster_check.outputs.cluster_ready == 'true'
+        run: terraform -chdir="${{ matrix.root }}" show -no-color tfplan > "${{ matrix.root }}/plan.txt"
+
+      - name: Upload plan artifact
+        if: steps.cluster_check.outputs.cluster_ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.environment_name }}-cluster-addons-plan
+          path: ${{ matrix.root }}/plan.txt
+
+      - name: Append plan summary
+        if: steps.cluster_check.outputs.cluster_ready == 'true'
+        shell: bash
+        run: |
+          {
+            echo "### ${{ matrix.environment_name }} cluster-addons"
+            echo
+            echo '```'
+            sed -n '1,200p' "${{ matrix.root }}/plan.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Append skip summary
+        if: steps.cluster_check.outputs.cluster_ready != 'true'
+        shell: bash
+        run: |
+          {
+            echo "### ${{ matrix.environment_name }} cluster-addons"
+            echo
+            echo "Cluster add-ons plan skipped because the AKS cluster is not reachable or not yet provisioned."
+          } >> "$GITHUB_STEP_SUMMARY"

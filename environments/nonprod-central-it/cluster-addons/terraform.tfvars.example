@@ -1,0 +1,5 @@
+subscription_id                      = "00000000-0000-0000-0000-000000000000"
+tenant_id                            = "00000000-0000-0000-0000-000000000000"
+foundation_state_resource_group_name = "rg-terraform-state"
+foundation_state_storage_account_name = "stplatformtfstate"
+new_relic_secret_sync_bootstrap_image = "exampleacr.azurecr.io/platform/newrelic-secret-sync:latest"
